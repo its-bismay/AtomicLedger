@@ -1,0 +1,29 @@
+spring:
+  application:
+    name: atomic-ledger
+  datasource:
+    url: ${LEDGER_DB_URL:jdbc:postgresql://localhost:5432/ledger_db}
+    username: ${LEDGER_DB_USER:ledger_user}
+    password: ${LEDGER_DB_PASSWORD:ledger_pass}
+    hikari:
+      transaction-isolation: TRANSACTION_READ_COMMITTED
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: none
+  data:
+    redis:
+      host: ${LEDGER_REDIS_HOST:localhost}
+      port: ${LEDGER_REDIS_PORT:6379}
+      connect-timeout: 1s
+      timeout: 1s
+  mvc:
+    problemdetails:
+      enabled: true
+server:
+  address: ${LEDGER_BIND_ADDRESS:127.0.0.1}
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

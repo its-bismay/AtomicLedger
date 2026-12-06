@@ -1,0 +1,36 @@
+#!/bin/sh
+set -eu
+
+project_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+cd "$project_dir"
+distribution=$(sed -n 's/^distributionUrl=//p' .mvn/wrapper/maven-wrapper.properties)
+archive_name=${distribution##*/}
+maven_name=${archive_name%-bin.tar.gz}
+cache_dir=${MAVEN_USER_HOME:-"$HOME/.m2"}/wrapper/dists
+maven="$cache_dir/$maven_name/bin/mvn"
+
+if [ ! -x "$maven" ]; then
+    mkdir -p "$cache_dir"
+    staging=$(mktemp -d "$cache_dir/download.XXXXXXXX")
+    trap 'rm -rf "$staging"' EXIT
+    trap 'exit 1' HUP INT TERM
+    curl --fail --silent --show-error --location "$distribution" -o "$staging/$archive_name"
+    curl --fail --silent --show-error --location "$distribution.sha512" -o "$staging/checksum"
+    expected=$(awk 'NR == 1 { print $1 }' "$staging/checksum")
+    if command -v sha512sum >/dev/null 2>&1; then
+        actual=$(sha512sum "$staging/$archive_name" | awk '{ print $1 }')
+    else
+        actual=$(shasum -a 512 "$staging/$archive_name" | awk '{ print $1 }')
+    fi
+    if [ "$actual" != "$expected" ]; then
+        echo "Maven distribution checksum mismatch" >&2
+        exit 1
+    fi
+    tar -xzf "$staging/$archive_name" -C "$staging"
+    if [ ! -x "$maven" ]; then
+        mv "$staging/$maven_name" "$cache_dir" || test -x "$maven"
+    fi
+    rm -rf "$staging"
+    trap - EXIT HUP INT TERM
+fi
+exec "$maven" "$@"
